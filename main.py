@@ -3,7 +3,7 @@ import time
 import uuid
 
 import sentry_sdk
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import (
@@ -19,6 +19,7 @@ from config import settings
 from database import engine
 from routers.auth import router as auth_router
 from routers.claims import router as claims_router
+from utils.dependencies import APIKeyChecker
 from utils.logging_config import configure_logging
 from utils.metrics import REQUEST_COUNT, REQUEST_LATENCY
 from utils.request_context import request_id_context
@@ -38,6 +39,7 @@ if settings.sentry_dsn:
 from config import settings
 
 DATABASE_URL = settings.database_url
+verify_metrics_api_key = APIKeyChecker(settings.api_key)
 
 
 app = FastAPI(
@@ -79,8 +81,13 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-API-Key",
+        "Idempotency-Key",
+    ],
 )
 
 
@@ -108,6 +115,14 @@ async def logging_middleware(request, call_next):
         )
 
         response.headers["X-Request-ID"] = request_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+
+        if request.url.scheme == "https":
+            response.headers["Strict-Transport-Security"] = (
+                "max-age=31536000; includeSubDomains"
+            )
+
         return response
 
     except Exception:
@@ -194,7 +209,11 @@ def readiness_check():
     return response
 
 
-@app.get("/metrics", include_in_schema=False)
+@app.get(
+    "/metrics",
+    include_in_schema=False,
+    dependencies=[Depends(verify_metrics_api_key)],
+)
 def metrics():
     registry = CollectorRegistry()
     multiprocess.MultiProcessCollector(registry)

@@ -109,6 +109,33 @@ def authenticated_client(client, db_session, monkeypatch):
 
 
 @pytest.fixture
+def second_claimant_client(client, db_session, monkeypatch):
+    """Provide a client authenticated as a second claimant."""
+
+    monkeypatch.setattr(
+        "utils.dependencies.is_token_blocklisted",
+        lambda jti: False,
+    )
+
+    second_user = User(
+        name="Second Claimant",
+        email="secondclaimant@test.com",
+        phone_number="9876543217",
+        role="claimant",
+        password_hash=hash_password("TestPassword123"),
+    )
+
+    db_session.add(second_user)
+    db_session.flush()
+
+    access_token = create_access_token({"sub": str(second_user.user_id)})
+
+    client.headers.update({"Authorization": f"Bearer {access_token}"})
+
+    return client
+
+
+@pytest.fixture
 def admin_client(client, db_session, monkeypatch):
     """Provide a client authenticated as an admin."""
 

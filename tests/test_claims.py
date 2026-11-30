@@ -1,4 +1,10 @@
-from models.db_models import Policy
+from models.db_models import Claim, Policy, User
+from utils.security import create_access_token, hash_password
+
+
+def switch_user(client, user):
+    token = create_access_token({"sub": str(user.user_id)})
+    client.headers.update({"Authorization": f"Bearer {token}"})
 
 
 def test_create_claim_success(authenticated_client, db_session, monkeypatch):
@@ -245,3 +251,218 @@ def test_delete_claim(authenticated_client, db_session, monkeypatch):
     get_response = authenticated_client.get(f"/api/v1/claims/{claim_id}")
 
     assert get_response.status_code == 404
+
+
+def test_claimant_cannot_access_another_users_claim(
+    authenticated_client,
+    db_session,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        "routers.claims.send_claim_notification",
+        lambda *args, **kwargs: None,
+    )
+
+    # Create another claimant.
+    second_user = User(
+        name="Second Claimant",
+        email="secondclaimant@test.com",
+        phone_number="9876543217",
+        role="claimant",
+        password_hash=hash_password("TestPassword123"),
+    )
+
+    db_session.add(second_user)
+    db_session.flush()
+
+    # Create a policy.
+    policy = Policy(
+        policy_number="BOLA1001",
+        policy_type="Motor",
+    )
+
+    db_session.add(policy)
+    db_session.flush()
+
+    # Claimant A creates a claim.
+    create_response = authenticated_client.post(
+        "/api/v1/claims",
+        json={
+            "policy_number": "BOLA1001",
+            "claim_amount": "25000",
+            "priority": "Medium",
+            "description": "Claim owned by first claimant",
+        },
+    )
+
+    assert create_response.status_code == 201
+
+    claim_id = create_response.json()["claim_id"]
+
+    # Switch authentication to Claimant B.
+    switch_user(authenticated_client, second_user)
+
+    # Claimant B must not access Claimant A's claim.
+    response = authenticated_client.get(f"/api/v1/claims/{claim_id}")
+
+    assert response.status_code == 404
+
+
+def test_claimant_cannot_update_another_users_claim(
+    authenticated_client, db_session, monkeypatch
+):
+    monkeypatch.setattr(
+        "routers.claims.send_claim_notification",
+        lambda *args, **kwargs: None,
+    )
+
+    second_user = User(
+        name="Second Claimant",
+        email="secondclaimant@test.com",
+        phone_number="9876543212",
+        role="claimant",
+        password_hash=hash_password("TestPassword123"),
+    )
+    db_session.add(second_user)
+    db_session.flush()
+
+    policy = Policy(policy_number="BOLA1002", policy_type="Motor")
+    db_session.add(policy)
+    db_session.flush()
+
+    create_response = authenticated_client.post(
+        "/api/v1/claims",
+        json={
+            "policy_number": "BOLA1002",
+            "claim_amount": "50000",
+            "priority": "High",
+            "description": "Vehicle accident damage",
+        },
+    )
+    assert create_response.status_code == 201
+
+    claim_id = create_response.json()["claim_id"]
+
+    second_token = create_access_token({"sub": str(second_user.user_id)})
+
+    response = authenticated_client.put(
+        f"/api/v1/claims/{claim_id}",
+        json={
+            "policy_number": "BOLA1002",
+            "status": "Submitted",
+            "priority": "High",
+            "claim_amount": "50000",
+            "description": "Unauthorized update",
+        },
+        headers={"Authorization": f"Bearer {second_token}"},
+    )
+
+    assert response.status_code == 404
+
+
+def test_claimant_cannot_patch_another_users_claim(
+    authenticated_client, db_session, monkeypatch
+):
+    monkeypatch.setattr(
+        "routers.claims.send_claim_notification",
+        lambda *args, **kwargs: None,
+    )
+
+    # Create a second claimant
+    second_user = User(
+        name="Second Claimant",
+        email="secondclaimant@test.com",
+        phone_number="9876543212",
+        role="claimant",
+        password_hash=hash_password("TestPassword123"),
+    )
+    db_session.add(second_user)
+    db_session.flush()
+
+    # Create a policy
+    policy = Policy(policy_number="BOLA1003", policy_type="Motor")
+    db_session.add(policy)
+    db_session.flush()
+
+    # First claimant creates a claim
+    create_response = authenticated_client.post(
+        "/api/v1/claims",
+        json={
+            "policy_number": "BOLA1003",
+            "claim_amount": "50000",
+            "priority": "High",
+            "description": "Vehicle accident damage",
+        },
+    )
+    assert create_response.status_code == 201
+
+    claim_id = create_response.json()["claim_id"]
+
+    # Generate the second claimant's access token
+    second_token = create_access_token({"sub": str(second_user.user_id)})
+
+    # Second claimant attempts to update the first claimant's claim
+    response = authenticated_client.patch(
+        f"/api/v1/claims/{claim_id}",
+        json={
+            "description": "Unauthorized partial update",
+        },
+        headers={"Authorization": f"Bearer {second_token}"},
+    )
+
+    assert response.status_code == 404
+
+
+def test_claimant_cannot_delete_another_users_claim(
+    authenticated_client, db_session, monkeypatch
+):
+    monkeypatch.setattr(
+        "routers.claims.send_claim_notification",
+        lambda *args, **kwargs: None,
+    )
+
+    # Create a second claimant
+    second_user = User(
+        name="Second Claimant",
+        email="secondclaimant@test.com",
+        phone_number="9876543212",
+        role="claimant",
+        password_hash=hash_password("TestPassword123"),
+    )
+    db_session.add(second_user)
+    db_session.flush()
+
+    # Create a policy
+    policy = Policy(policy_number="BOLA1004", policy_type="Motor")
+    db_session.add(policy)
+    db_session.flush()
+
+    # First claimant creates a claim
+    create_response = authenticated_client.post(
+        "/api/v1/claims",
+        json={
+            "policy_number": "BOLA1004",
+            "claim_amount": "50000",
+            "priority": "High",
+            "description": "Vehicle accident damage",
+        },
+    )
+    assert create_response.status_code == 201
+
+    claim_id = create_response.json()["claim_id"]
+
+    # Generate the second claimant's access token
+    second_token = create_access_token({"sub": str(second_user.user_id)})
+
+    # Second claimant attempts to delete the first claimant's claim
+    response = authenticated_client.delete(
+        f"/api/v1/claims/{claim_id}",
+        headers={"Authorization": f"Bearer {second_token}"},
+    )
+
+    assert response.status_code == 404
+
+    # Verify the original claim still exists
+    original_claim = db_session.query(Claim).filter(Claim.claim_id == claim_id).first()
+
+    assert original_claim is not None

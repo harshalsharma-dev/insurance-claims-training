@@ -9,7 +9,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
-
+    api_key: str
     database_url: str
     test_database_url: str | None = None
 

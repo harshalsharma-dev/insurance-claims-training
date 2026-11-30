@@ -70,29 +70,19 @@ def require_role(required_role: str):
     return role_checker
 
 
-# Simple API key dependency
-def verify_api_key(api_key: str = Header(..., alias="X-API-Key")):
-    expected_api_key = "insurance-training-key"
-
-    if api_key != expected_api_key:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Invalid API Key",
-        )
-
-    return api_key
-
-
 # Class-based API key dependencies
 class APIKeyChecker:
     def __init__(self, expected_api_key: str):
         self.expected_api_key = expected_api_key
 
-    def __call__(self, api_key: str = Header(..., alias="X-API-Key")):
-        if api_key != self.expected_api_key:
+    def __call__(
+        self,
+        api_key: str | None = Header(default=None, alias="X-API-Key"),
+    ):
+        if not api_key or api_key != self.expected_api_key:
             raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Invalid API Key",
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or missing API Key",
             )
 
         return api_key

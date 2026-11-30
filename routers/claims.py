@@ -1,13 +1,10 @@
-import asyncio
 import hashlib
 import json
 import logging
-import time
 
 from fastapi import (
     APIRouter,
     BackgroundTasks,
-    Cookie,
     Depends,
     Header,
     HTTPException,
@@ -17,6 +14,7 @@ from fastapi import (
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
+from config import settings
 from database import get_db
 from models.db_models import Claim, Policy, User
 from models.schemas import (
@@ -42,10 +40,12 @@ from utils.notifications import send_claim_notification
 from utils.rate_limiter import check_token_bucket
 from utils.token_blocklist import redis_client
 
+API_KEY = settings.api_key
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-verify_api_key_class = APIKeyChecker("insurance-training-key")
+verify_api_key_class = APIKeyChecker(API_KEY)
 
 
 # Admins can access all claims.
@@ -95,33 +95,6 @@ def clear_claims_cache():
 )
 def test_database(db: Session = Depends(get_db)):
     return {"message": "Database session received successfully"}
-
-
-# Cookie testing route
-@router.get("/cookie")
-def set_delete_cookies(
-    response: Response,
-    user_agent: str = Header(default=None),
-    session_id: str = Cookie(default=None),
-):
-    response.headers["X-System-Name"] = "Insurance-Claims-API"
-
-    response.set_cookie(
-        key="session_id",
-        value="session123",
-        httponly=True,
-        secure=True,
-        samesite="lax",
-    )
-
-    if session_id:
-        response.delete_cookie(
-            key="session_id",
-            httponly=True,
-            secure=True,
-        )
-
-    return {}
 
 
 # Search claims
@@ -875,25 +848,3 @@ def get_claim_details(
         "message": "Claim retrieved successfully",
         "data": claim,
     }
-
-
-@router.get("/test/blocking")
-async def blocking_endpoint():
-    logger.info("BLOCKING endpoint request started")
-
-    time.sleep(5)  # noqa: ASYNC251
-
-    logger.info("BLOCKING endpoint request completed")
-
-    return {"message": "Blocking completed"}
-
-
-@router.get("/test/non-blocking")
-async def non_blocking_endpoint():
-    logger.info("BLOCKING endpoint request started")
-
-    await asyncio.sleep(5)
-
-    logger.info("NON-BLOCKING endpoint request completed")
-
-    return {"message": "Non-blocking completed"}

@@ -47,6 +47,20 @@ def test_signup_success(client, monkeypatch):
     assert response.json()["data"]["role"] == "claimant"
 
 
+def test_signup_rejects_admin_role(client):
+    payload = {
+        "name": "Malicious User",
+        "email": "malicious@test.com",
+        "phone_number": "9876543216",
+        "password": "TestPassword123",
+        "role": "admin",
+    }
+
+    response = client.post("/api/v1/auth/signup", json=payload)
+
+    assert response.status_code == 422
+
+
 def test_signup_duplicate_email(authenticated_client, monkeypatch):
     monkeypatch.setattr(
         "routers.auth.send_welcome_notification",

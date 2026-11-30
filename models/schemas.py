@@ -8,12 +8,14 @@ T = TypeVar("T")
 
 # Claim creation
 class CreateClaim(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     policy_number: str = Field(min_length=5, max_length=10)
     claim_amount: Decimal = Field(gt=0, lt=100000)
     description: str | None = None
 
 
 class ClaimCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     policy_number: str = Field(min_length=5, max_length=10)
     claim_amount: Decimal = Field(gt=0, lt=100000)
     priority: Literal["Low", "Medium", "High"] = "Medium"
@@ -22,6 +24,7 @@ class ClaimCreate(BaseModel):
 
 # Full claim update
 class UpdateClaim(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     policy_number: str = Field(min_length=5, max_length=10)
     status: Literal["Submitted", "Under Review", "Approved", "Rejected", "Settled"]
     claim_amount: Decimal = Field(gt=0, lt=100000)
@@ -29,6 +32,7 @@ class UpdateClaim(BaseModel):
 
 
 class ClaimUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     policy_number: str = Field(min_length=5, max_length=10)
     status: Literal["Submitted", "Under Review", "Approved", "Rejected", "Settled"]
     priority: Literal["Low", "Medium", "High"]
@@ -38,6 +42,7 @@ class ClaimUpdate(BaseModel):
 
 # Partial claim update
 class ClaimPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     claim_amount: Decimal | None = Field(default=None, gt=0, lt=100000)
     status: (
         Literal["Submitted", "Under Review", "Approved", "Rejected", "Settled"] | None
@@ -81,6 +86,7 @@ class ClaimOut(BaseModel):
 
 # Authentication schemas
 class UserSignup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     name: str
     email: EmailStr
     phone_number: str | None = None
@@ -102,6 +108,7 @@ class Token(BaseModel):
 
 
 class RefreshTokenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     refresh_token: str
 
 
