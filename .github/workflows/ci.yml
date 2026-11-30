@@ -41,6 +41,7 @@ jobs:
       JWT_ALGORITHM: HS256
       REDIS_URL: redis://localhost:6379/0
       POSTGRES_PASSWORD: ci_test_password
+      API_KEY: ci-only-test-api-key
 
     steps:
       - name: Checkout repository
