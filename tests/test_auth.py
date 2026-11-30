@@ -3,22 +3,22 @@ from utils.security import hash_password
 
 
 def test_get_current_user(authenticated_client):
-    response = authenticated_client.get("/auth/me")
+    response = authenticated_client.get("/api/v1/auth/me")
 
     assert response.status_code == 200
-    assert response.json()["email"] == "claimant@test.com"
-    assert response.json()["role"] == "claimant"
+    assert response.json()["data"]["email"] == "claimant@test.com"
+    assert response.json()["data"]["role"] == "claimant"
 
 
 def test_admin_can_access_admin_endpoint(admin_client):
-    response = admin_client.get("/auth/admin")
+    response = admin_client.get("/api/v1/auth/admin")
 
     assert response.status_code == 200
-    assert response.json()["role"] == "admin"
+    assert response.json()["data"]["role"] == "admin"
 
 
 def test_claimant_cannot_access_admin_endpoint(authenticated_client):
-    response = authenticated_client.get("/auth/admin")
+    response = authenticated_client.get("/api/v1/auth/admin")
 
     assert response.status_code == 403
     assert response.json()["detail"] == (
@@ -40,11 +40,11 @@ def test_signup_success(client, monkeypatch):
         "password": "TestPassword123",
     }
 
-    response = client.post("/auth/signup", json=payload)
+    response = client.post("/api/v1/auth/signup", json=payload)
 
     assert response.status_code == 201
-    assert response.json()["email"] == "newclaimant@test.com"
-    assert response.json()["role"] == "claimant"
+    assert response.json()["data"]["email"] == "newclaimant@test.com"
+    assert response.json()["data"]["role"] == "claimant"
 
 
 def test_signup_duplicate_email(authenticated_client, monkeypatch):
@@ -60,7 +60,7 @@ def test_signup_duplicate_email(authenticated_client, monkeypatch):
         "password": "TestPassword123",
     }
 
-    response = authenticated_client.post("/auth/signup", json=payload)
+    response = authenticated_client.post("/api/v1/auth/signup", json=payload)
 
     assert response.status_code == 409
     assert response.json()["detail"] == "Email already registered"
@@ -84,7 +84,7 @@ def test_login_success(client, db_session, monkeypatch):
     db_session.flush()
 
     response = client.post(
-        "/auth/login",
+        "/api/v1/auth/login",
         data={
             "username": "login@test.com",
             "password": "LoginPassword123",
@@ -118,7 +118,7 @@ def test_login_wrong_password(client, db_session, monkeypatch):
     db_session.flush()
 
     response = client.post(
-        "/auth/login",
+        "/api/v1/auth/login",
         data={
             "username": "wrongpass@test.com",
             "password": "WrongPassword123",

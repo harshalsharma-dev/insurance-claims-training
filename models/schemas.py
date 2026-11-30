@@ -1,7 +1,9 @@
 from decimal import Decimal
-from typing import Literal
+from typing import Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+T = TypeVar("T")
 
 
 # Claim creation
@@ -37,7 +39,9 @@ class ClaimUpdate(BaseModel):
 # Partial claim update
 class ClaimPatch(BaseModel):
     claim_amount: Decimal | None = Field(default=None, gt=0, lt=100000)
-    status: Literal["Submitted", "Under Review", "Approved", "Rejected", "Settled"] | None = None
+    status: (
+        Literal["Submitted", "Under Review", "Approved", "Rejected", "Settled"] | None
+    ) = None
     priority: Literal["Low", "Medium", "High"] | None = None
     description: str | None = None
 
@@ -99,3 +103,21 @@ class Token(BaseModel):
 
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
+
+
+# Standard API response schemas
+class APIResponse(BaseModel, Generic[T]):
+    message: str
+    data: T | None = None
+
+
+class APIError(BaseModel):
+    message: str
+    detail: str | None = None
+
+
+class PaginatedResponse(BaseModel, Generic[T]):
+    total: int
+    page: int
+    limit: int
+    items: list[T]

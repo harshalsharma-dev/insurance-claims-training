@@ -10,7 +10,7 @@ from utils.security import decode_access_token
 from utils.token_blocklist import is_token_blocklisted
 
 # Extract Bearer token from Authorization header
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
 # Get currently authenticated user

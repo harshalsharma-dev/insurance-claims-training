@@ -24,7 +24,7 @@ def test_create_claim_success(authenticated_client, db_session, monkeypatch):
         "description": "Vehicle accident damage",
     }
 
-    response = authenticated_client.post("/claims", json=payload)
+    response = authenticated_client.post("/api/v1/claims", json=payload)
 
     assert response.status_code == 201
 
@@ -51,7 +51,7 @@ def test_create_claim_with_unknown_policy(authenticated_client, monkeypatch):
         "description": "Test claim",
     }
 
-    response = authenticated_client.post("/claims", json=payload)
+    response = authenticated_client.post("/api/v1/claims", json=payload)
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Policy not found"
@@ -71,7 +71,7 @@ def test_get_all_claims(authenticated_client, db_session, monkeypatch):
     db_session.flush()
 
     response = authenticated_client.post(
-        "/claims",
+        "/api/v1/claims",
         json={
             "policy_number": "TEST2001",
             "claim_amount": "25000",
@@ -82,12 +82,14 @@ def test_get_all_claims(authenticated_client, db_session, monkeypatch):
 
     assert response.status_code == 201
     claim_id = response.json()["claim_id"]
-
-    response = authenticated_client.get("/claims")
+    response = authenticated_client.get("/api/v1/claims")
 
     assert response.status_code == 200
-    assert len(response.json()) == 1
-    assert response.json()[0]["claim_id"] == claim_id
+    response_data = response.json()
+
+    assert response_data["total"] == 1
+    assert len(response_data["items"]) == 1
+    assert response_data["items"][0]["claim_id"] == claim_id
 
 
 def test_get_claim_by_id(authenticated_client, db_session, monkeypatch):
@@ -104,7 +106,7 @@ def test_get_claim_by_id(authenticated_client, db_session, monkeypatch):
     db_session.flush()
 
     create_response = authenticated_client.post(
-        "/claims",
+        "/api/v1/claims",
         json={
             "policy_number": "TEST2002",
             "claim_amount": "15000",
@@ -113,17 +115,20 @@ def test_get_claim_by_id(authenticated_client, db_session, monkeypatch):
         },
     )
 
+    assert create_response.status_code == 201
     claim_id = create_response.json()["claim_id"]
 
-    response = authenticated_client.get(f"/claims/{claim_id}")
+    response = authenticated_client.get(f"/api/v1/claims/{claim_id}")
 
     assert response.status_code == 200
-    assert response.json()["claim_id"] == claim_id
-    assert response.json()["claim_type"] == "Health"
+    response_data = response.json()["data"]
+
+    assert response_data["claim_id"] == claim_id
+    assert response_data["claim_type"] == "Health"
 
 
 def test_get_nonexistent_claim(authenticated_client):
-    response = authenticated_client.get("/claims/999")
+    response = authenticated_client.get("/api/v1/claims/999")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Claim with ID 999 not found"
@@ -143,7 +148,7 @@ def test_update_claim(authenticated_client, db_session, monkeypatch):
     db_session.flush()
 
     create_response = authenticated_client.post(
-        "/claims",
+        "/api/v1/claims",
         json={
             "policy_number": "TEST3001",
             "claim_amount": "20000",
@@ -155,7 +160,7 @@ def test_update_claim(authenticated_client, db_session, monkeypatch):
     claim_id = create_response.json()["claim_id"]
 
     update_response = authenticated_client.put(
-        f"/claims/{claim_id}",
+        f"/api/v1/claims/{claim_id}",
         json={
             "policy_number": "TEST3001",
             "status": "Submitted",
@@ -166,9 +171,9 @@ def test_update_claim(authenticated_client, db_session, monkeypatch):
     )
 
     assert update_response.status_code == 200
-    assert float(update_response.json()["claim_amount"]) == 35000.0
-    assert update_response.json()["priority"] == "High"
-    assert update_response.json()["description"] == "Updated description"
+    assert float(update_response.json()["data"]["claim_amount"]) == 35000.0
+    assert update_response.json()["data"]["priority"] == "High"
+    assert update_response.json()["data"]["description"] == "Updated description"
 
 
 def test_patch_claim(authenticated_client, db_session, monkeypatch):
@@ -185,7 +190,7 @@ def test_patch_claim(authenticated_client, db_session, monkeypatch):
     db_session.flush()
 
     create_response = authenticated_client.post(
-        "/claims",
+        "/api/v1/claims",
         json={
             "policy_number": "TEST3002",
             "claim_amount": "10000",
@@ -197,13 +202,13 @@ def test_patch_claim(authenticated_client, db_session, monkeypatch):
     claim_id = create_response.json()["claim_id"]
 
     response = authenticated_client.patch(
-        f"/claims/{claim_id}",
+        f"/api/v1/claims/{claim_id}",
         json={"claim_amount": "15000"},
     )
 
     assert response.status_code == 200
-    assert float(response.json()["claim_amount"]) == 15000.0
-    assert response.json()["priority"] == "Medium"
+    assert float(response.json()["data"]["claim_amount"]) == 15000.0
+    assert response.json()["data"]["priority"] == "Medium"
 
 
 def test_delete_claim(authenticated_client, db_session, monkeypatch):
@@ -220,7 +225,7 @@ def test_delete_claim(authenticated_client, db_session, monkeypatch):
     db_session.flush()
 
     create_response = authenticated_client.post(
-        "/claims",
+        "/api/v1/claims",
         json={
             "policy_number": "TEST4001",
             "claim_amount": "30000",
@@ -232,11 +237,11 @@ def test_delete_claim(authenticated_client, db_session, monkeypatch):
     claim_id = create_response.json()["claim_id"]
 
     # Delete the claim.
-    delete_response = authenticated_client.delete(f"/claims/{claim_id}")
+    delete_response = authenticated_client.delete(f"/api/v1/claims/{claim_id}")
 
     assert delete_response.status_code == 204
 
     # Verify the claim no longer exists.
-    get_response = authenticated_client.get(f"/claims/{claim_id}")
+    get_response = authenticated_client.get(f"/api/v1/claims/{claim_id}")
 
     assert get_response.status_code == 404

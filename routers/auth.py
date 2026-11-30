@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from models.db_models import User
 from models.schemas import (
+    APIResponse,
     RefreshTokenRequest,
     Token,
     UserSignup,
@@ -31,20 +32,93 @@ router = APIRouter()
 
 
 # Admin dashboard view
-@router.get("/admin")
+@router.get(
+    "/admin",
+    response_model=APIResponse[dict],
+    summary="Access the admin dashboard",
+    description="""
+    Provides a dashboard welcome response for authenticated administrators.
+
+    - Requires a valid Bearer access token.
+    - Enforces the admin role using role-based access control.
+    - Returns the administrator's name and role.
+    - Claimants and other non-admin users are denied access.
+    """,
+    responses={
+        200: {
+            "description": "Admin dashboard accessed successfully.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "message": "Admin dashboard accessed successfully",
+                        "data": {
+                            "user": "Admin User",
+                            "role": "admin",
+                        },
+                    }
+                }
+            },
+        },
+        401: {
+            "description": "Missing or invalid authentication token.",
+        },
+        403: {
+            "description": "Access denied. Admin role required.",
+        },
+    },
+)
 def admin_dashboard(current_user: User = Depends(require_role("admin"))):
     return {
-        "message": "Welcome to Admin Dashboard",
-        "user": current_user.name,
-        "role": current_user.role,
+        "message": "Admin dashboard accessed successfully",
+        "data": {
+            "user": current_user.name,
+            "role": current_user.role,
+        },
     }
 
 
 # User Signup
 @router.post(
     "/signup",
-    response_model=UserSignupResponse,
+    response_model=APIResponse[UserSignupResponse],
     status_code=status.HTTP_201_CREATED,
+    summary="Register a new claimant",
+    description="""
+    Registers a new claimant in the Insurance Claims system.
+
+    - Requires name, email, phone number, and password.
+    - Email addresses must be unique.
+    - Passwords are securely hashed before storage.
+    - New users are assigned the claimant role by default.
+    - A welcome notification is sent through a Celery background task.
+    - Returns the newly registered user's details.
+    """,
+    responses={
+        201: {
+            "description": "Claimant registered successfully.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "message": "Claimant registered successfully",
+                        "data": {
+                            "user_id": 10,
+                            "name": "John Doe",
+                            "email": "john@example.com",
+                            "phone_number": "9876543210",
+                            "role": "claimant",
+                        },
+                    },
+                }
+            },
+        },
+        409: {
+            "description": "Email address is already registered.",
+            "content": {
+                "application/json": {"example": {"detail": "Email already registered"}}
+            },
+        },
+        422: {"description": "Invalid registration data."},
+    },
 )
 def signup(
     user_data: UserSignup,
@@ -86,11 +160,69 @@ def signup(
         new_user.name,
     )
 
-    return new_user
+    return {
+        "message": "Claimant registered successfully",
+        "data": new_user,
+    }
 
 
 # User Login
-@router.post("/login", response_model=Token)
+# @router.post("/login", response_model=Token)
+@router.post(
+    "/login",
+    response_model=Token,
+    summary="Authenticate a user and generate tokens",
+    description="""
+    Authenticates a user using email and password.
+
+    - Accepts credentials as form data (`application/x-www-form-urlencoded`).
+    - Applies rate limiting based on the client's IP address.
+    - Returns HTTP 429 when too many login attempts are detected.
+    - Returns HTTP 503 if the Redis login rate-limiting service is unavailable.
+    - Validates the user's credentials.
+    - Generates access and refresh JWT tokens.
+    - Stores only the hashed refresh token in the database.
+    """,
+    responses={
+        200: {
+            "description": "Login successful. Returns access and refresh tokens.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "access_token": "eyJhbGciOiJIUzI1NiIs...",
+                        "refresh_token": "eyJhbGciOiJIUzI1NiIs...",
+                        "token_type": "bearer",
+                    }
+                }
+            },
+        },
+        401: {
+            "description": "Invalid email or password.",
+            "content": {
+                "application/json": {"example": {"detail": "Invalid email or password"}}
+            },
+        },
+        429: {
+            "description": "Too many login attempts.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Too many login attempts. Try again later."}
+                }
+            },
+        },
+        503: {
+            "description": "Login service temporarily unavailable.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Login service temporarily unavailable"}
+                }
+            },
+        },
+        422: {
+            "description": "Invalid or missing login form data.",
+        },
+    },
+)
 def login(
     request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
@@ -150,7 +282,54 @@ def login(
 
 
 # Refresh Access Token
-@router.post("/refresh", response_model=Token)
+@router.post(
+    "/refresh",
+    response_model=Token,
+    summary="Refresh access and refresh tokens",
+    description="""
+    Generates a new pair of JWT tokens using a valid refresh token.
+
+    - Accepts the refresh token in the request body.
+    - Validates the token signature, expiration, and token type.
+    - Verifies the token against the user's stored refresh token hash.
+    - Rotates the refresh token by storing the hash of the newly generated token.
+    - Returns a new access token and refresh token.
+    """,
+    responses={
+        200: {
+            "description": "Tokens refreshed successfully.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "access_token": "eyJhbGciOiJIUzI1NiIs...",
+                        "refresh_token": "eyJhbGciOiJIUzI1NiIs...",
+                        "token_type": "bearer",
+                    }
+                }
+            },
+        },
+        401: {
+            "description": "Refresh token is invalid, expired, or no longer valid.",
+            "content": {
+                "application/json": {
+                    "examples": {
+                        "invalid_token": {
+                            "summary": "Invalid or expired token",
+                            "value": {"detail": "Invalid or expired refresh token"},
+                        },
+                        "revoked_token": {
+                            "summary": "Refresh token no longer valid",
+                            "value": {"detail": "Refresh token is no longer valid"},
+                        },
+                    }
+                }
+            },
+        },
+        422: {
+            "description": "Invalid or missing refresh token request data.",
+        },
+    },
+)
 def refresh_access_token(
     payload: RefreshTokenRequest,
     db: Session = Depends(get_db),
@@ -209,7 +388,46 @@ def refresh_access_token(
 
 
 # User Logout
-@router.post("/logout")
+@router.post(
+    "/logout",
+    response_model=APIResponse[None],
+    summary="Log out the authenticated user",
+    description="""
+    Logs out the currently authenticated user.
+
+    - Requires a valid access token.
+    - Adds the access token to the Redis blocklist until it expires.
+    - Invalidates the user's stored refresh token hash.
+    - Prevents the invalidated access and refresh tokens from being reused.
+    """,
+    responses={
+        200: {
+            "description": "User logged out successfully.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "message": "Successfully logged out",
+                        "data": None,
+                    }
+                }
+            },
+        },
+        401: {
+            "description": "Missing, invalid, or expired access token.",
+            "content": {
+                "application/json": {"example": {"detail": "Not authenticated"}}
+            },
+        },
+        503: {
+            "description": "Redis is unavailable; logout could not be completed.",
+            "content": {
+                "application/json": {
+                    "example": {"detail": "Could not complete logout. Try again later."}
+                }
+            },
+        },
+    },
+)
 def logout(
     token: str = Depends(oauth2_scheme),
     current_user: User = Depends(get_current_user),
@@ -240,10 +458,52 @@ def logout(
 
     db.commit()
 
-    return {"message": "Successfully logged out"}
+    return {
+        "message": "Successfully logged out",
+        "data": None,
+    }
 
 
 # Get Logged-in User
-@router.get("/me", response_model=UserSignupResponse)
+@router.get(
+    "/me",
+    response_model=APIResponse[UserSignupResponse],
+    summary="Get the authenticated user's profile",
+    description="""
+    Retrieves the profile details of the currently authenticated user.
+
+    - Requires a valid Bearer access token.
+    - Returns the authenticated user's profile information.
+    - Does not expose sensitive fields such as the password hash or refresh token hash.
+    """,
+    responses={
+        200: {
+            "description": "User profile retrieved successfully.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "message": "User profile retrieved successfully",
+                        "data": {
+                            "user_id": 10,
+                            "name": "John Doe",
+                            "email": "john@example.com",
+                            "phone_number": "9876543210",
+                            "role": "claimant",
+                        },
+                    }
+                },
+            },
+        },
+        401: {
+            "description": "Missing, invalid, or expired access token.",
+            "content": {
+                "application/json": {"example": {"detail": "Not authenticated"}}
+            },
+        },
+    },
+)
 def get_logged_in_user(current_user: User = Depends(get_current_user)):
-    return current_user
+    return {
+        "message": "User profile retrieved successfully",
+        "data": current_user,
+    }

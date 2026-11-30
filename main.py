@@ -3,7 +3,7 @@ import time
 import uuid
 
 import sentry_sdk
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import (
@@ -41,9 +41,33 @@ DATABASE_URL = settings.database_url
 
 
 app = FastAPI(
-    title="Insurance Claims",
-    description="API for managing Motor, HealthClaim and Property Insurance Claims",
+    title="Insurance Claims Management API",
+    description="""
+    REST API for managing insurance claims across Motor, Health, and Property
+    insurance categories.
+
+    Features:
+    - User registration and authentication.
+    - JWT-based access and refresh tokens.
+    - Role-based access control.
+    - Create, retrieve, update, and delete insurance claims.
+    - Claim search and pagination.
+    - Redis-based caching and rate limiting.
+    """,
     version="1.0.0",
+    contact={
+        "name": "Insurance Claims API Support",
+    },
+    openapi_tags=[
+        {
+            "name": "Authentication",
+            "description": "User registration, login, token management, and authentication.",
+        },
+        {
+            "name": "Claims",
+            "description": "Create, retrieve, search, update, and delete insurance claims.",
+        },
+    ],
 )
 
 origins = [
@@ -181,6 +205,20 @@ def metrics():
     )
 
 
-app.include_router(claims_router, prefix="/claims", tags=["Claims"])
+# API version 1 router
+api_v1_router = APIRouter(prefix="/api/v1")
 
-app.include_router(auth_router, prefix="/auth", tags=["Authentication"])
+# Register application routers under API v1
+api_v1_router.include_router(
+    claims_router,
+    prefix="/claims",
+    tags=["Claims"],
+)
+
+api_v1_router.include_router(
+    auth_router,
+    prefix="/auth",
+    tags=["Authentication"],
+)
+
+app.include_router(api_v1_router)
