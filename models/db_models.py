@@ -28,6 +28,12 @@ user_policies = Table(
         ForeignKey("policies.policy_id", ondelete="CASCADE"),
         primary_key=True,
     ),
+    Column(
+        "joined_at",
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    ),
 )
 
 
@@ -52,6 +58,12 @@ class User(Base):
 
     claims = relationship("Claim", back_populates="user")
 
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
 
 # Policy ORM Model
 class Policy(Base):
@@ -68,6 +80,12 @@ class Policy(Base):
     )
 
     claims = relationship("Claim", back_populates="policy")
+
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
 
 
 # Claim ORM Model
