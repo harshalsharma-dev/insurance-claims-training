@@ -581,23 +581,13 @@ def update_claim(
             detail="Only admins can update claim status",
         )
 
-    # Find the requested predefined policy
-    policy = (
-        db.query(Policy).filter(Policy.policy_number == payload.policy_number).first()
-    )
-
-    if not policy:
+    # A claim cannot be moved to another policy after creation.
+    if payload.policy_number != existing_claim.policy.policy_number:
         raise HTTPException(
-            status_code=404,
-            detail="Policy not found",
+            status_code=400,
+            detail="Claim policy cannot be changed after creation",
         )
 
-    # Associate the policy with the actual claim owner.
-    claim_owner = existing_claim.user
-    associate_policy_with_user(db, claim_owner, policy)
-
-    existing_claim.policy_id = policy.policy_id
-    existing_claim.claim_type = policy.policy_type
     existing_claim.claim_amount = payload.claim_amount
     existing_claim.status = payload.status
     existing_claim.description = payload.description

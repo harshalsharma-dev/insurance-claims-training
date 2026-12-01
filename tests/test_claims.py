@@ -466,3 +466,57 @@ def test_claimant_cannot_delete_another_users_claim(
     original_claim = db_session.query(Claim).filter(Claim.claim_id == claim_id).first()
 
     assert original_claim is not None
+
+
+def test_claim_policy_cannot_be_changed(authenticated_client, db_session, monkeypatch):
+    monkeypatch.setattr(
+        "routers.claims.send_claim_notification",
+        lambda *args, **kwargs: None,
+    )
+
+    original_policy = Policy(
+        policy_number="TEST5001",
+        policy_type="Motor",
+    )
+    another_policy = Policy(
+        policy_number="TEST5002",
+        policy_type="Health",
+    )
+
+    db_session.add_all([original_policy, another_policy])
+    db_session.flush()
+
+    create_response = authenticated_client.post(
+        "/api/v1/claims",
+        json={
+            "policy_number": "TEST5001",
+            "claim_amount": "20000",
+            "priority": "Medium",
+            "description": "Original claim",
+        },
+    )
+
+    assert create_response.status_code == 201
+    claim_id = create_response.json()["claim_id"]
+
+    update_response = authenticated_client.put(
+        f"/api/v1/claims/{claim_id}",
+        json={
+            "policy_number": "TEST5002",
+            "status": "Submitted",
+            "priority": "High",
+            "claim_amount": "25000",
+            "description": "Updated claim",
+        },
+    )
+
+    assert update_response.status_code == 400
+    assert update_response.json()["detail"] == (
+        "Claim policy cannot be changed after creation"
+    )
+
+    db_session.refresh(original_policy)
+    claim = db_session.query(Claim).filter_by(claim_id=claim_id).first()
+
+    assert claim.policy_id == original_policy.policy_id
+    assert claim.claim_type == "Motor"
