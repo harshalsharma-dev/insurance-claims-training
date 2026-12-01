@@ -43,5 +43,15 @@ services:
       redis:
         condition: service_healthy
 
+  celery-worker:
+    build: .
+    container_name: insurance-claims-celery-worker
+    command: celery -A utils.celery_app.celery_app worker --loglevel=info
+    env_file:
+      - .env
+    depends_on:
+      redis:
+        condition: service_healthy
+
 volumes:
   postgres_data:

@@ -1,4 +1,3 @@
-import asyncio
 import logging
 import time
 
@@ -7,7 +6,8 @@ from utils.celery_app import celery_app
 logger = logging.getLogger(__name__)
 
 
-async def send_claim_notification(email: str, claim_id: int):
+@celery_app.task(name="send_claim_notification")
+def send_claim_notification(email: str, claim_id: int):
     logger.info(
         "Claim notification started",
         extra={"claim_id": claim_id},
@@ -19,7 +19,7 @@ async def send_claim_notification(email: str, claim_id: int):
         "Our team will review your claim."
     )
 
-    await asyncio.sleep(2)
+    time.sleep(2)
 
     logger.info(
         "Claim notification completed: %s",

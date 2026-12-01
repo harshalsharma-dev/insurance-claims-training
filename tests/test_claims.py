@@ -10,7 +10,7 @@ def switch_user(client, user):
 def test_create_claim_success(authenticated_client, db_session, monkeypatch):
     # Prevent an actual notification from being sent.
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -46,7 +46,7 @@ def test_create_claim_success(authenticated_client, db_session, monkeypatch):
 
 def test_create_claim_with_unknown_policy(authenticated_client, monkeypatch):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -65,7 +65,7 @@ def test_create_claim_with_unknown_policy(authenticated_client, monkeypatch):
 
 def test_get_all_claims(authenticated_client, db_session, monkeypatch):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -100,7 +100,7 @@ def test_get_all_claims(authenticated_client, db_session, monkeypatch):
 
 def test_get_claim_by_id(authenticated_client, db_session, monkeypatch):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -142,7 +142,7 @@ def test_get_nonexistent_claim(authenticated_client):
 
 def test_update_claim(authenticated_client, db_session, monkeypatch):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -184,7 +184,7 @@ def test_update_claim(authenticated_client, db_session, monkeypatch):
 
 def test_patch_claim(authenticated_client, db_session, monkeypatch):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -219,7 +219,7 @@ def test_patch_claim(authenticated_client, db_session, monkeypatch):
 
 def test_delete_claim(authenticated_client, db_session, monkeypatch):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -259,7 +259,7 @@ def test_claimant_cannot_access_another_users_claim(
     monkeypatch,
 ):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -312,7 +312,7 @@ def test_claimant_cannot_update_another_users_claim(
     authenticated_client, db_session, monkeypatch
 ):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -364,7 +364,7 @@ def test_claimant_cannot_patch_another_users_claim(
     authenticated_client, db_session, monkeypatch
 ):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -417,7 +417,7 @@ def test_claimant_cannot_delete_another_users_claim(
     authenticated_client, db_session, monkeypatch
 ):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -470,7 +470,7 @@ def test_claimant_cannot_delete_another_users_claim(
 
 def test_claim_policy_cannot_be_changed(authenticated_client, db_session, monkeypatch):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -524,7 +524,7 @@ def test_claim_policy_cannot_be_changed(authenticated_client, db_session, monkey
 
 def test_filter_claims_by_claim_type(authenticated_client, db_session, monkeypatch):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -569,7 +569,7 @@ def test_filter_claims_by_claim_type(authenticated_client, db_session, monkeypat
 
 def test_filter_claims_by_status_and_priority(admin_client, db_session, monkeypatch):
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 
@@ -628,7 +628,7 @@ def test_search_claims_with_filters(admin_client, db_session, monkeypatch):
         lambda client_ip: (True, 10, 0),
     )
     monkeypatch.setattr(
-        "routers.claims.send_claim_notification",
+        "routers.claims.send_claim_notification.delay",
         lambda *args, **kwargs: None,
     )
 

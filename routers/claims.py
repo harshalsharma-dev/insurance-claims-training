@@ -4,7 +4,6 @@ import logging
 
 from fastapi import (
     APIRouter,
-    BackgroundTasks,
     Depends,
     Header,
     HTTPException,
@@ -386,7 +385,6 @@ def get_claims(
 )
 def create_claim(
     payload: ClaimCreate,
-    background_tasks: BackgroundTasks,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -485,8 +483,7 @@ def create_claim(
     clear_claims_cache()
 
     # Schedule notification after successful claim creation.
-    background_tasks.add_task(
-        send_claim_notification,
+    send_claim_notification.delay(
         current_user.email,
         new_claim.claim_id,
     )
