@@ -17,11 +17,19 @@ COPY requirements.txt .
 # 6. Install dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Create a non-root application user
+RUN groupadd --gid 10001 app && \
+    useradd --uid 10001 --gid app --create-home --shell /usr/sbin/nologin app
+
 # Create directory for Prometheus multiprocess metrics
-RUN mkdir -p /tmp/prometheus-multiproc
+RUN mkdir -p /tmp/prometheus-multiproc && \
+    chown -R app:app /app /tmp/prometheus-multiproc
 
 # 7. Copy application code
-COPY . .
+COPY --chown=app:app . .
+
+# Switch to non-root user
+USER app
 
 # 8. Expose application port
 EXPOSE 8000

@@ -5,7 +5,7 @@ services:
     container_name: insurance-claims-db
     environment:
       POSTGRES_USER: insurance_app
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-insurance_dev_password}
       POSTGRES_DB: insurance_claims
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -14,17 +14,19 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped  
 
   redis:
     image: redis:7
     container_name: insurance-claims-redis
     ports:
-      - "6380:6379"
+      - "127.0.0.1:6380:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
+    restart: unless-stopped 
 
   app:
     build: .
@@ -36,12 +38,13 @@ services:
     environment:
       PROMETHEUS_MULTIPROC_DIR: /tmp/prometheus-multiproc
     tmpfs:
-      - /tmp/prometheus-multiproc  
+      - /tmp/prometheus-multiproc:uid=10001,gid=10001,mode=0770
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
+    restart: unless-stopped  
 
   celery-worker:
     build: .
@@ -52,6 +55,7 @@ services:
     depends_on:
       redis:
         condition: service_healthy
+    restart: unless-stopped    
 
 volumes:
   postgres_data:
