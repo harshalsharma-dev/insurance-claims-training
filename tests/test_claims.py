@@ -520,3 +520,164 @@ def test_claim_policy_cannot_be_changed(authenticated_client, db_session, monkey
 
     assert claim.policy_id == original_policy.policy_id
     assert claim.claim_type == "Motor"
+
+
+def test_filter_claims_by_claim_type(authenticated_client, db_session, monkeypatch):
+    monkeypatch.setattr(
+        "routers.claims.send_claim_notification",
+        lambda *args, **kwargs: None,
+    )
+
+    motor_policy = Policy(
+        policy_number="FILT1001",
+        policy_type="Motor",
+    )
+    health_policy = Policy(
+        policy_number="FILT1002",
+        policy_type="Health",
+    )
+
+    db_session.add_all([motor_policy, health_policy])
+    db_session.flush()
+
+    for policy_number, amount in [
+        ("FILT1001", "20000"),
+        ("FILT1002", "30000"),
+    ]:
+        response = authenticated_client.post(
+            "/api/v1/claims",
+            json={
+                "policy_number": policy_number,
+                "claim_amount": amount,
+                "priority": "Medium",
+                "description": "Filter test claim",
+            },
+        )
+        assert response.status_code == 201
+
+    response = authenticated_client.get(
+        "/api/v1/claims",
+        params={"claim_type": "Motor"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    assert data["total"] == 1
+    assert all(item["claim_type"] == "Motor" for item in data["items"])
+
+
+def test_filter_claims_by_status_and_priority(admin_client, db_session, monkeypatch):
+    monkeypatch.setattr(
+        "routers.claims.send_claim_notification",
+        lambda *args, **kwargs: None,
+    )
+
+    policy = Policy(
+        policy_number="FILT2001",
+        policy_type="Motor",
+    )
+    db_session.add(policy)
+    db_session.flush()
+
+    create_response = admin_client.post(
+        "/api/v1/claims",
+        json={
+            "policy_number": "FILT2001",
+            "claim_amount": "25000",
+            "priority": "High",
+            "description": "High priority test claim",
+        },
+    )
+
+    assert create_response.status_code == 201
+    claim_id = create_response.json()["claim_id"]
+
+    update_response = admin_client.put(
+        f"/api/v1/claims/{claim_id}",
+        json={
+            "policy_number": "FILT2001",
+            "status": "Under Review",
+            "priority": "High",
+            "claim_amount": "25000",
+            "description": "High priority test claim",
+        },
+    )
+
+    assert update_response.status_code == 200
+
+    response = admin_client.get(
+        "/api/v1/claims",
+        params={
+            "status": "Under Review",
+            "priority": "High",
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    assert data["total"] == 1
+    assert data["items"][0]["status"] == "Under Review"
+    assert data["items"][0]["priority"] == "High"
+
+
+def test_search_claims_with_filters(admin_client, db_session, monkeypatch):
+    monkeypatch.setattr(
+        "routers.claims.check_token_bucket",
+        lambda client_ip: (True, 10, 0),
+    )
+    monkeypatch.setattr(
+        "routers.claims.send_claim_notification",
+        lambda *args, **kwargs: None,
+    )
+
+    policy = Policy(
+        policy_number="FILT3001",
+        policy_type="Health",
+    )
+    db_session.add(policy)
+    db_session.flush()
+
+    create_response = admin_client.post(
+        "/api/v1/claims",
+        json={
+            "policy_number": "FILT3001",
+            "claim_amount": "15000",
+            "priority": "Low",
+            "description": "Search filter test",
+        },
+    )
+
+    assert create_response.status_code == 201
+    claim_id = create_response.json()["claim_id"]
+
+    update_response = admin_client.put(
+        f"/api/v1/claims/{claim_id}",
+        json={
+            "policy_number": "FILT3001",
+            "status": "Under Review",
+            "priority": "Low",
+            "claim_amount": "15000",
+            "description": "Search filter test",
+        },
+    )
+
+    assert update_response.status_code == 200
+
+    response = admin_client.get(
+        "/api/v1/claims/search",
+        params={
+            "q": "Health",
+            "status": "Under Review",
+            "priority": "Low",
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    assert data["total"] == 1
+    assert data["items"][0]["claim_type"] == "Health"
+    assert data["items"][0]["status"] == "Under Review"
+    assert data["items"][0]["priority"] == "Low"

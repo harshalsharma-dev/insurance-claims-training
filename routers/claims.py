@@ -169,6 +169,8 @@ def test_database(db: Session = Depends(get_db)):
 def search_claims_by_type(
     request: Request,
     q: str | None = None,
+    status: str | None = None,
+    priority: str | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     pagination: dict = Depends(pagination_params),
@@ -192,14 +194,23 @@ def search_claims_by_type(
 
     query = get_claims_query(db, current_user)
 
+    # Apply optional filters
     if q:
         query = query.filter(Claim.claim_type.ilike(f"%{q}%"))
 
+    if status:
+        query = query.filter(Claim.status == status)
+
+    if priority:
+        query = query.filter(Claim.priority == priority)
+
+    # Get total matching claims before pagination
     total = query.count()
     skip = pagination["skip"]
     limit = pagination["limit"]
     page = (skip // limit) + 1
 
+    # Fetch paginated claims
     claims = query.order_by(Claim.claim_id).offset(skip).limit(limit).all()
 
     return {
@@ -258,6 +269,9 @@ def search_claims_by_type(
     },
 )
 def get_claims(
+    claim_type: str | None = None,
+    status: str | None = None,
+    priority: str | None = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     pagination: dict = Depends(pagination_params),
@@ -266,12 +280,27 @@ def get_claims(
     limit = pagination["limit"]
     page = (skip // limit) + 1
 
+    # Apply role-based access and optional filters
+    query = get_claims_query(db, current_user)
+
+    if claim_type:
+        query = query.filter(Claim.claim_type.ilike(f"%{claim_type}%"))
+
+    if status:
+        query = query.filter(Claim.status == status)
+
+    if priority:
+        query = query.filter(Claim.priority == priority)
+
     # Generate a unique cache key
     cache_key = get_claims_cache_key(
         user_id=current_user.user_id,
         role=current_user.role,
         skip=skip,
         limit=limit,
+        claim_type=claim_type,
+        status=status,
+        priority=priority,
     )
 
     # Try retrieving claims from Redis
@@ -285,16 +314,10 @@ def get_claims(
         pass
 
     # Get total matching claims before pagination
-    total = get_claims_query(db, current_user).count()
+    total = query.count()
 
     # Fetch paginated claims
-    claims = (
-        get_claims_query(db, current_user)
-        .order_by(Claim.claim_id)
-        .offset(skip)
-        .limit(limit)
-        .all()
-    )
+    claims = query.order_by(Claim.claim_id).offset(skip).limit(limit).all()
 
     # Convert SQLAlchemy objects into JSON-compatible dictionaries
     claims_data = [

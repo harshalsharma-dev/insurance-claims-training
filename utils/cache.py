@@ -12,8 +12,14 @@ def get_claims_cache_key(
     role: str,
     skip: int,
     limit: int,
+    claim_type: str | None = None,
+    status: str | None = None,
+    priority: str | None = None,
 ) -> str:
-    return f"claims_cache:{user_id}:{role}:{skip}:{limit}"
+    return (
+        f"claims_cache:{user_id}:{role}:{skip}:{limit}:"
+        f"{claim_type}:{status}:{priority}"
+    )
 
 
 # Retrieve cached claims
