@@ -28,4 +28,4 @@ EXPOSE 8000
 
 # 9. Start Gunicorn with Uvicorn workers
 
-CMD ["sh", "-c", "rm -f /tmp/prometheus-multiproc/* && exec gunicorn main:app --workers 4 --worker-class uvicorn_worker.UvicornWorker --bind 0.0.0.0:8000 --config gunicorn.conf.py"]
+CMD ["sh", "-c", "rm -f /tmp/prometheus-multiproc/* && exec gunicorn main:app --workers 4 --worker-class uvicorn_worker.UvicornWorker --bind 0.0.0.0:8000 --keep-alive 10 --config gunicorn.conf.py"]
